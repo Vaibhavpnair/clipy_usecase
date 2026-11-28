@@ -24,7 +24,7 @@ export interface ScreenInfo extends Rect {
  */
 export function parseXrandrMonitors(text: string): ScreenInfo[] {
   const out: ScreenInfo[] = [];
-  for (const line of text.split("\n")) {
+  for (const line of text.split(/\r?\n/)) {
     const m = /^\s*(\d+):\s+([+*]*)(\S+)\s+(\d+)\/\d+x(\d+)\/\d+\+(-?\d+)\+(-?\d+)/.exec(line);
     if (!m) continue;
     out.push({
@@ -138,7 +138,7 @@ export interface AvfoundationDevices {
 export function parseAvfoundationDevices(text: string): AvfoundationDevices {
   const out: AvfoundationDevices = { video: [], audio: [] };
   let section: "video" | "audio" | null = null;
-  for (const line of text.split("\n")) {
+  for (const line of text.split(/\r?\n/)) {
     if (/AVFoundation video devices/i.test(line)) section = "video";
     else if (/AVFoundation audio devices/i.test(line)) section = "audio";
     else if (section) {
@@ -174,7 +174,7 @@ export async function listAvfoundation(run: Runner = realRunner, env: NodeJS.Pro
 export function parseDshowAudioDevices(text: string): string[] {
   const out: string[] = [];
   let legacyAudio = false;
-  for (const line of text.split("\n")) {
+  for (const line of text.split(/\r?\n/)) {
     if (/DirectShow audio devices/i.test(line)) legacyAudio = true;
     else if (/DirectShow video devices/i.test(line)) legacyAudio = false;
     if (/Alternative name/i.test(line)) continue;

@@ -5,8 +5,9 @@ import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { detectSilences, extractAudio, readWavInfo, readWavSlice } from "../src/audio.js";
 import { transcribe } from "../src/index.js";
-import { tempDir } from "./helpers.js";
+import { hasFfmpeg, tempDir } from "./helpers.js";
 
+const ffmpegAvailable = hasFfmpeg();
 const dir = tempDir();
 const video = join(dir, "clip.mp4");
 const gappy = join(dir, "gappy.m4a");
@@ -17,6 +18,7 @@ function ff(args: string[]) {
 }
 
 beforeAll(() => {
+  if (!ffmpegAvailable) return;
   // 3 s of 48 kHz stereo tone with a small video track.
   ff(["-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=3", "-f", "lavfi", "-i", "color=c=blue:s=64x64:d=3", "-ac", "2", "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", video]);
   // tone 2 s, silence 2 s, tone 2 s
@@ -30,7 +32,7 @@ beforeAll(() => {
   ff(["-f", "lavfi", "-i", "color=c=red:s=64x64:d=1", "-c:v", "libx264", "-pix_fmt", "yuv420p", silentVideo]);
 });
 
-describe("extractAudio", () => {
+describe.skipIf(!ffmpegAvailable)("extractAudio", () => {
   const prev = process.env.CLIPY_FFMPEG;
   afterEach(() => {
     if (prev === undefined) delete process.env.CLIPY_FFMPEG;
@@ -64,7 +66,7 @@ describe("extractAudio", () => {
   });
 });
 
-describe("detectSilences", () => {
+describe.skipIf(!ffmpegAvailable)("detectSilences", () => {
   it("finds the silent stretch", async () => {
     const wav = join(dir, "gappy.wav");
     await extractAudio(gappy, wav);
@@ -76,19 +78,27 @@ describe("detectSilences", () => {
   });
 });
 
-describe("transcribe with transcription off", () => {
+describe.skipIf(!ffmpegAvailable)("transcribe with transcription off", () => {
   it("returns no segments and one gap over the file, and cleans up its temp folder", async () => {
-    const prevTmp = process.env.TMPDIR;
+    const prevTmpDir = process.env.TMPDIR;
+    const prevTemp = process.env.TEMP;
+    const prevTmp = process.env.TMP;
     const scratch = tempDir();
     process.env.TMPDIR = scratch;
+    process.env.TEMP = scratch;
+    process.env.TMP = scratch;
     const stages: string[] = [];
     let r;
     try {
       expect(tmpdir()).toBe(scratch);
       r = await transcribe(video, { kind: "none" }, { onProgress: (p) => stages.push(p.stage) });
     } finally {
-      if (prevTmp === undefined) delete process.env.TMPDIR;
-      else process.env.TMPDIR = prevTmp;
+      if (prevTmpDir === undefined) delete process.env.TMPDIR;
+      else process.env.TMPDIR = prevTmpDir;
+      if (prevTemp === undefined) delete process.env.TEMP;
+      else process.env.TEMP = prevTemp;
+      if (prevTmp === undefined) delete process.env.TMP;
+      else process.env.TMP = prevTmp;
     }
     expect(r.segments).toEqual([]);
     expect(r.engine).toBe("none");
